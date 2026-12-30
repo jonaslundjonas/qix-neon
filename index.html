@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>QIX Neon</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* Layout: one-screen arcade cabinet — slim glass HUD bar, the playfield, a quiet key legend. Single dark look by design. */
+:root{
+  color-scheme:dark;
+  --void:#05060f;
+  --glass:rgba(14,18,38,.74);
+  --rim:rgba(126,196,255,.16);
+  --ink:#e9f1ff;
+  --dim:#8a9bc0;
+  --cyan:#4cf0ff;
+  --magenta:#ff4fd8;
+  --amber:#ffc04d;
+  --mint:#5dffa8;
+  --f-display:'Chakra Petch','Segoe UI',system-ui,sans-serif;
+  --f-body:'Barlow','Segoe UI',system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:radial-gradient(120% 80% at 50% -10%,#121a40 0%,var(--void) 60%) var(--void);
+  color:var(--ink);font-family:var(--f-body);
+  display:flex;align-items:center;justify-content:center;overflow:hidden;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:8px;
+  -webkit-user-select:none;user-select:none;
+}
+#app{display:flex;flex-direction:column;gap:10px;max-width:100%}
+#hud{
+  display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+  padding:10px 16px;background:var(--glass);border:1px solid var(--rim);border-radius:14px;
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  box-shadow:0 10px 40px rgba(0,0,0,.45)
+}
+.brand{font-family:var(--f-display);font-weight:700;font-size:24px;letter-spacing:.32em;
+  background:linear-gradient(90deg,var(--cyan),var(--magenta));-webkit-background-clip:text;background-clip:text;color:transparent}
+.prog{flex:1;min-width:140px}
+.ptop{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+#pct{font-family:var(--f-display);font-weight:700;font-size:20px;font-variant-numeric:tabular-nums}
+.tgt{font-size:12px;color:var(--dim);letter-spacing:.18em;text-transform:uppercase}
+.bar{position:relative;height:8px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+#barFill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--cyan),var(--magenta));
+  box-shadow:0 0 12px var(--cyan);transition:width .6s cubic-bezier(.2,.8,.2,1)}
+#barFill.done{background:linear-gradient(90deg,var(--mint),var(--cyan))}
+.notch{position:absolute;left:75%;top:0;bottom:0;width:2px;background:var(--amber);box-shadow:0 0 6px var(--amber)}
+.stat{display:flex;flex-direction:column;align-items:center;gap:4px;line-height:1;min-width:44px}
+.stat label{font-size:11px;letter-spacing:.2em;color:var(--dim)}
+.stat b{font-family:var(--f-display);font-size:20px;font-variant-numeric:tabular-nums}
+#lives{font-family:var(--f-display);color:var(--magenta);font-size:14px;letter-spacing:3px;text-shadow:0 0 8px var(--magenta);min-height:20px}
+#muteBtn{font-family:var(--f-display);font-size:12px;letter-spacing:.12em;background:rgba(255,255,255,.06);
+  border:1px solid var(--rim);color:var(--ink);border-radius:10px;padding:8px 10px;cursor:pointer}
+#muteBtn:focus-visible,.btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+#stage{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--rim);align-self:center;
+  box-shadow:0 20px 60px rgba(0,0,0,.6),0 0 90px rgba(76,240,255,.07)}
+canvas{display:block;max-width:100%}
+.ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  background:rgba(3,5,14,.5);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
+  opacity:0;pointer-events:none;transition:opacity .3s}
+.ov.show{opacity:1;pointer-events:auto}
+.card{text-align:center;padding:24px 28px;max-width:min(470px,92%);max-height:94%;overflow:auto;
+  background:rgba(10,14,32,.8);border:1px solid var(--rim);border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.card h1{font-family:var(--f-display);font-weight:700;font-size:clamp(28px,6vw,54px);letter-spacing:.22em;text-wrap:balance;
+  background:linear-gradient(90deg,var(--cyan),var(--magenta));-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 18px rgba(76,240,255,.35))}
+.sub{color:var(--dim);font-size:18px;margin:6px 0 14px}
+.card ul{list-style:none;text-align:left;font-size:15px;line-height:1.45;margin:0 0 16px;color:#c9d6f0;display:grid;gap:7px}
+.card li{display:grid;grid-template-columns:118px 1fr;gap:10px;align-items:center}
+.card li>:first-child{justify-self:start}
+kbd{font-family:var(--f-display);font-size:11px;padding:3px 7px;border-radius:6px;border:1px solid var(--rim);
+  background:rgba(255,255,255,.06);color:var(--cyan);white-space:nowrap}
+.dot{width:10px;height:10px;border-radius:50%;margin-left:4px}
+.dot.c{background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+.dot.p{background:var(--magenta);box-shadow:0 0 8px var(--magenta)}
+.dot.a{background:var(--amber);box-shadow:0 0 8px var(--amber)}
+.dot.r{background:#ff7a3c;box-shadow:0 0 8px #ff7a3c}
+.btn{font-family:var(--f-display);font-weight:700;letter-spacing:.2em;font-size:14px;padding:12px 26px;border-radius:12px;
+  border:none;cursor:pointer;color:#04121c;background:linear-gradient(90deg,var(--cyan),var(--magenta));box-shadow:0 0 24px rgba(255,79,216,.35)}
+.btn:hover{filter:brightness(1.1)}
+.hint{margin-top:10px;font-size:13px;color:var(--dim);letter-spacing:.06em}
+#help{display:flex;justify-content:center;gap:8px 18px;flex-wrap:wrap;font-size:13px;color:var(--dim)}
+#help span{display:flex;gap:6px;align-items:center}
+@media (max-width:560px){ .card li{grid-template-columns:1fr} #help{display:none} }
+@media (prefers-reduced-motion:reduce){ #barFill,.ov{transition:none} }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div class="brand">QIX</div>
+    <div class="prog">
+      <div class="ptop"><span id="pct">0.0%</span><span class="tgt">Mål 75%</span></div>
+      <div class="bar"><div id="barFill"></div><div class="notch"></div></div>
+    </div>
+    <div class="stat"><label>NIVÅ</label><b id="lvl">1</b></div>
+    <div class="stat"><label>LIV</label><span id="lives">◆◆◆</span></div>
+    <button id="muteBtn" type="button">LJUD PÅ</button>
+  </header>
+  <div id="stage">
+    <canvas id="cv" width="800" height="600"></canvas>
+    <div id="ov" class="ov show">
+      <div class="card">
+        <h1 id="ovTitle">QIX</h1>
+        <p class="sub" id="ovSub"></p>
+        <div id="ovBody"></div>
+        <button class="btn" id="ovBtn" type="button">STARTA</button>
+        <p class="hint" id="ovHint"></p>
+      </div>
+    </div>
+  </div>
+  <footer id="help">
+    <span><kbd>← ↑ → ↓</kbd> rör dig</span>
+    <span><kbd>MELLANSLAG</kbd> håll för att rita</span>
+    <span><kbd>P</kbd> paus</span>
+    <span><kbd>M</kbd> ljud</span>
+  </footer>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+// ─── Grid ────────────────────────────────────────────────────────────────
+const GW = 160, GH = 120, TARGET = 75;
+const FREE = 0, EDGE = 1, STIX = 2, FILL = 3, LINE = 4, OUT = 255;   // LINE = old line inside claimed land
+const D4 = [[1,0],[-1,0],[0,1],[0,-1]];
+const D8 = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+const grid = new Uint8Array(GW * GH);
+const idx = (x, y) => y * GW + x;
+const inb = (x, y) => x >= 0 && y >= 0 && x < GW && y < GH;
+const cell = (x, y) => inb(x, y) ? grid[y * GW + x] : OUT;
+
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d');
+let S = 5, DPR = 1, PW = 800, PH = 600;
+
+// Render layers
+const fillCv = document.createElement('canvas'); fillCv.width = GW; fillCv.height = GH;
+const fillCtx = fillCv.getContext('2d');
+let fillImg = fillCtx.createImageData(GW, GH);
+const flashCv = document.createElement('canvas'); flashCv.width = GW; flashCv.height = GH;
+const flashCtx = flashCv.getContext('2d');
+const claimCv = document.createElement('canvas'), claimCtx = claimCv.getContext('2d');
+const edgeCv = document.createElement('canvas'), edgeCtx = edgeCv.getContext('2d');
+const bgCv = document.createElement('canvas'), bgCtx = bgCv.getContext('2d');
+let fillDirty = true, edgeDirty = true, hatch = null, flashT = 0;
+
+const HUES = [190, 268, 322, 160, 214, 36, 292, 140];
+
+// ─── Difficulty (gentle at level 1) ──────────────────────────────────────
+const PLAYER_SPEED = 40;                                   // cells / s
+const qixSpeed   = () => Math.min(44, 16 + 4 * (level - 1));
+const sparxSpeed = () => Math.min(38, 14 + 3 * (level - 1));
+const fuseSpeed  = () => Math.min(30, 12 + 2 * (level - 1));
+const sparxCount = () => level >= 5 ? 3 : 2;
+const qixCount   = () => level >= 3 ? 2 : 1;
+
+// ─── State ───────────────────────────────────────────────────────────────
+let state = 'title', prevState = 'play', level = 1, lives = 3, claimedPct = 0, initialFree = 1, hueIdx = 0;
+let player = { x: 0, y: 0, acc: 0, idle: 0 }, path = [], drawing = false, fuse = null;
+let qixes = [], sparxes = [], particles = [], floaters = [], banner = null;
+let pairT = 0, respawnQueue = [], invuln = 0, stateT = 0, shake = 0, time = 0, overLock = 0;
+
+// ─── Audio: soft, event-only sounds ──────────────────────────────────────
+const SND = {
+  ac: null, master: null, muted: false, nbuf: null,
+  init() {
+    if (this.ac) { if (this.ac.state === 'suspended') this.ac.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    try {
+      this.ac = new AC();
+      const comp = this.ac.createDynamicsCompressor(); comp.threshold.value = -18;
+      this.master = this.ac.createGain(); this.master.gain.value = this.muted ? 0 : 0.5;
+      this.master.connect(comp); comp.connect(this.ac.destination);
+    } catch (e) { this.ac = null; }
+  },
+  setMuted(m) { this.muted = m; if (this.master) this.master.gain.setTargetAtTime(m ? 0 : 0.5, this.ac.currentTime, 0.02); },
+  tone(f, dur, o = {}) {
+    if (!this.ac || this.muted) return;
+    const t = this.ac.currentTime + (o.delay || 0);
+    const osc = this.ac.createOscillator(), g = this.ac.createGain();
+    osc.type = o.type || 'sine'; osc.frequency.setValueAtTime(f, t);
+    if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t + dur);
+    const v = o.vol ?? 0.08, a = o.attack ?? 0.01;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(g);
+    if (o.lp) { const fl = this.ac.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = o.lp; g.connect(fl); fl.connect(this.master); }
+    else g.connect(this.master);
+    osc.start(t); osc.stop(t + dur + 0.05);
+  },
+  noise(dur, o = {}) {
+    if (!this.ac || this.muted) return;
+    const t = this.ac.currentTime + (o.delay || 0);
+    if (!this.nbuf) {
+      const n = (this.ac.sampleRate * 1.5) | 0; this.nbuf = this.ac.createBuffer(1, n, this.ac.sampleRate);
+      const d = this.nbuf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const src = this.ac.createBufferSource(); src.buffer = this.nbuf;
+    const fl = this.ac.createBiquadFilter(); fl.type = o.ftype || 'bandpass';
+    fl.frequency.setValueAtTime(o.f || 1200, t); if (o.fto) fl.frequency.exponentialRampToValueAtTime(o.fto, t + dur);
+    fl.Q.value = o.q ?? 1;
+    const g = this.ac.createGain(), v = o.vol ?? 0.05;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(fl); fl.connect(g); g.connect(this.master); src.start(t); src.stop(t + dur + 0.05);
+  }
+};
+const sfx = {
+  start()  { SND.tone(520, 0.09, { type: 'triangle', vol: 0.035, to: 700 }); },
+  claim(g) {
+    const steps = [0, 3, 5, 7, 10, 12, 15, 17], n = Math.min(steps.length, 3 + Math.floor(g / 4));
+    for (let i = 0; i < n; i++) SND.tone(330 * Math.pow(2, steps[i] / 12), 0.45, { type: 'triangle', vol: 0.06, delay: i * 0.055, lp: 3200 });
+  },
+  sparxKill() { [1046, 1318, 1568, 2093].forEach((f, i) => SND.tone(f, 0.5, { vol: 0.04, delay: 0.18 + i * 0.06 })); },
+  die()   { SND.noise(0.9, { ftype: 'lowpass', f: 2600, fto: 120, vol: 0.2, q: 0.5 }); SND.tone(240, 0.8, { type: 'sawtooth', to: 40, vol: 0.05, lp: 800 }); },
+  fuse()  { SND.noise(0.04, { ftype: 'highpass', f: 3500, vol: 0.018 }); },
+  spawn() { SND.tone(280, 0.25, { to: 820, vol: 0.025 }); },
+  clear() { [523, 659, 784, 1046].forEach((f, i) => SND.tone(f, 1.2, { type: 'triangle', vol: 0.05, delay: i * 0.09, lp: 4000 })); },
+  over()  { [392, 330, 262, 196].forEach((f, i) => SND.tone(f, 0.6, { type: 'triangle', vol: 0.05, delay: i * 0.18, lp: 2000 })); }
+};
+
+// ─── Layout / static layers ──────────────────────────────────────────────
+function resize() {
+  const hudH = $('hud').offsetHeight, helpH = $('help').offsetHeight;
+  const aw = Math.min(document.body.clientWidth - 32, 1280);
+  const ah = window.innerHeight - hudH - helpH - 48;
+  S = Math.max(2, Math.floor(Math.min(aw / GW, ah / GH)));
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  PW = GW * S; PH = GH * S;
+  cv.style.width = PW + 'px'; cv.style.height = PH + 'px';
+  const w = Math.round(PW * DPR), h = Math.round(PH * DPR);
+  for (const c of [cv, claimCv, edgeCv, bgCv]) { c.width = w; c.height = h; }
+  $('app').style.width = PW + 'px';
+  makeHatch(); buildBg(); fillDirty = true; edgeDirty = true;
+}
+
+function buildBg() {
+  const c = bgCtx; c.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const g = c.createLinearGradient(0, 0, PW, PH);
+  g.addColorStop(0, '#080b1c'); g.addColorStop(0.5, '#0b1128'); g.addColorStop(1, '#070915');
+  c.fillStyle = g; c.fillRect(0, 0, PW, PH);
+  c.fillStyle = 'rgba(120,170,255,0.11)';
+  const step = S * 4;
+  for (let y = step / 2; y < PH; y += step) for (let x = step / 2; x < PW; x += step) c.fillRect(x - 0.6, y - 0.6, 1.2, 1.2);
+  const v = c.createRadialGradient(PW / 2, PH / 2, Math.min(PW, PH) * 0.2, PW / 2, PH / 2, Math.max(PW, PH) * 0.75);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.55)');
+  c.fillStyle = v; c.fillRect(0, 0, PW, PH);
+}
+
+function makeHatch() {
+  const n = Math.max(6, Math.round(9 * DPR)), p = document.createElement('canvas'); p.width = p.height = n;
+  const c = p.getContext('2d'); c.strokeStyle = 'rgba(255,255,255,0.075)'; c.lineWidth = Math.max(1, DPR * 0.8);
+  c.beginPath(); c.moveTo(0, n); c.lineTo(n, 0); c.moveTo(-2, 2); c.lineTo(2, -2); c.moveTo(n - 2, n + 2); c.lineTo(n + 2, n - 2); c.stroke();
+  hatch = claimCtx.createPattern(p, 'repeat');
+}
+
+function hsl2rgb(h, s, l) {
+  s /= 100; l /= 100;
+  const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+  const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  return [Math.round(f(0) * 255), Math.round(f(8) * 255), Math.round(f(4) * 255)];
+}
+function paintCell(i, hue) {
+  const x = i % GW, y = (i / GW) | 0;
+  const [r, g, b] = hsl2rgb((hue + (x + y) * 0.08) % 360, 68, 22 + 9 * (x / GW) - 7 * (y / GH));
+  const d = fillImg.data, j = i * 4; d[j] = r; d[j + 1] = g; d[j + 2] = b; d[j + 3] = 255;
+}
+function paintFromNeighbor(i, hue) {
+  const x = i % GW, y = (i / GW) | 0, d = fillImg.data;
+  for (const [dx, dy] of D8) {
+    const nx = x + dx, ny = y + dy; if (!inb(nx, ny)) continue;
+    const j = idx(nx, ny) * 4;
+    if (d[j + 3]) { const k = i * 4; d[k] = d[j]; d[k + 1] = d[j + 1]; d[k + 2] = d[j + 2]; d[k + 3] = 255; return; }
+  }
+  paintCell(i, hue);
+}
+
+function renderClaimLayer() {
+  fillCtx.putImageData(fillImg, 0, 0);
+  const c = claimCtx, w = claimCv.width, h = claimCv.height;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, w, h);
+  c.imageSmoothingEnabled = false; c.drawImage(fillCv, 0, 0, w, h);
+  c.globalCompositeOperation = 'source-atop';
+  if (hatch) { c.fillStyle = hatch; c.fillRect(0, 0, w, h); }
+  const g = c.createLinearGradient(0, 0, w, h);
+  g.addColorStop(0, 'rgba(255,255,255,0.10)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,0.22)');
+  c.fillStyle = g; c.fillRect(0, 0, w, h);
+  c.globalCompositeOperation = 'source-over';
+  fillDirty = false;
+}
+
+function renderEdges() {
+  const c = edgeCtx;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, edgeCv.width, edgeCv.height);
+  c.setTransform(DPR, 0, 0, DPR, 0, 0);
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  // Old lines inside claimed land: thin and quiet.
+  const walk = v => v === EDGE || v === LINE;
+  c.beginPath();
+  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+    const v = grid[idx(x, y)]; if (!walk(v)) continue;
+    const cx = (x + 0.5) * S, cy = (y + 0.5) * S;
+    const r = cell(x + 1, y), d = cell(x, y + 1);
+    if (walk(r) && (v === LINE || r === LINE)) { c.moveTo(cx, cy); c.lineTo(cx + S, cy); }
+    if (walk(d) && (v === LINE || d === LINE)) { c.moveTo(cx, cy); c.lineTo(cx, cy + S); }
+  }
+  c.strokeStyle = 'rgba(0,8,20,0.55)'; c.lineWidth = Math.max(2, S * 0.6); c.stroke();
+  c.strokeStyle = 'rgba(200,240,255,0.75)'; c.lineWidth = Math.max(1, S * 0.3); c.stroke();
+  // Active lines bordering the free field: full neon.
+  c.beginPath();
+  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+    if (grid[idx(x, y)] !== EDGE) continue;
+    const cx = (x + 0.5) * S, cy = (y + 0.5) * S;
+    if (x + 1 < GW && grid[idx(x + 1, y)] === EDGE) { c.moveTo(cx, cy); c.lineTo(cx + S, cy); }
+    if (y + 1 < GH && grid[idx(x, y + 1)] === EDGE) { c.moveTo(cx, cy); c.lineTo(cx, cy + S); }
+  }
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  c.save(); c.filter = 'blur(' + Math.max(2, S * 0.8) + 'px)';
+  c.strokeStyle = 'rgba(76,240,255,0.55)'; c.lineWidth = Math.max(2, S * 0.9); c.stroke(); c.restore();
+  c.strokeStyle = 'rgba(76,240,255,0.9)'; c.lineWidth = Math.max(1.2, S * 0.42); c.stroke();
+  c.strokeStyle = 'rgba(228,252,255,0.95)'; c.lineWidth = Math.max(0.6, S * 0.16); c.stroke();
+  edgeDirty = false;
+}
+
+const glowCache = {};
+function glow(rgb) {
+  let c = glowCache[rgb]; if (c) return c;
+  c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, `rgba(${rgb},1)`); r.addColorStop(0.2, `rgba(${rgb},0.55)`);
+  r.addColorStop(0.5, `rgba(${rgb},0.14)`); r.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+  return (glowCache[rgb] = c);
+}
+
+// ─── Level setup ─────────────────────────────────────────────────────────
+function makeQix(cx, cy) {
+  return { a: { x: cx - 6, y: cy - 1, vx: 0, vy: 0 }, b: { x: cx + 6, y: cy + 1, vx: 0, vy: 0 },
+           hist: [], histT: 0, changeT: 0, hue: Math.random() * 360 };
+}
+
+function startLevel() {
+  grid.fill(FREE);
+  for (let x = 0; x < GW; x++) { grid[idx(x, 0)] = EDGE; grid[idx(x, GH - 1)] = EDGE; }
+  for (let y = 0; y < GH; y++) { grid[idx(0, y)] = EDGE; grid[idx(GW - 1, y)] = EDGE; }
+  initialFree = (GW - 2) * (GH - 2); claimedPct = 0; hueIdx = (level - 1) * 3;
+  fillImg = fillCtx.createImageData(GW, GH); fillDirty = true; edgeDirty = true; flashT = 0;
+  player = { x: GW >> 1, y: GH - 1, acc: 0, idle: 0 };
+  path = []; drawing = false; fuse = null;
+  qixes = [makeQix(GW * 0.5, GH * 0.42)];
+  if (qixCount() > 1) qixes.push(makeQix(GW * 0.5, GH * 0.64));
+  sparxes = []; respawnQueue = []; pairT = level === 1 ? 3.5 : 2.5;
+  particles = []; floaters = []; invuln = 0;
+  banner = { text: 'NIVÅ ' + level, sub: level === 1 ? 'Erövra 75 % av fältet' : 'Fienderna blir snabbare', t: 2.2, max: 2.2 };
+  updateHud();
+}
+
+function startGame() {
+  SND.init();
+  level = 1; lives = 3;
+  startLevel(); state = 'play'; hideOverlay();
+}
+
+// ─── Player ──────────────────────────────────────────────────────────────
+const keys = {}; let dirOrder = [];
+const DIRS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
+               KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1] };
+const drawHeld = () => !!(keys.Space || keys.ShiftLeft || keys.ShiftRight);
+
+// A new stix cell may not touch the stix already drawn (except the cell we stand on).
+function stixOk(nx, ny) {
+  for (const [dx, dy] of D4) {
+    const x = nx + dx, y = ny + dy;
+    if (x === player.x && y === player.y) continue;
+    if (cell(x, y) === STIX) return false;
+  }
+  return true;
+}
+
+function tryMove(dx, dy) {
+  const nx = player.x + dx, ny = player.y + dy, c = cell(nx, ny);
+  if (c === OUT) return false;
+  if (!drawing) {
+    if (c === EDGE || c === LINE) { player.x = nx; player.y = ny; return true; }
+    if (c === FREE && drawHeld()) {
+      drawing = true; path = [{ x: player.x, y: player.y }];
+      grid[idx(nx, ny)] = STIX; path.push({ x: nx, y: ny });
+      player.x = nx; player.y = ny; player.idle = 0; sfx.start();
+      return true;
+    }
+    return false;
+  }
+  if (!drawHeld()) return false;                     // must hold the draw key to advance
+  if (c === FREE) {
+    if (!stixOk(nx, ny)) return false;
+    grid[idx(nx, ny)] = STIX; path.push({ x: nx, y: ny }); player.x = nx; player.y = ny;
+    return true;
+  }
+  if (c === EDGE) {
+    if (path.length === 2 && nx === path[0].x && ny === path[0].y) return false;
+    player.x = nx; player.y = ny; path.push({ x: nx, y: ny });
+    completeStix();
+    return true;
+  }
+  return false;
+}
+
+function hitPlayer(s) {
+  return !drawing && invuln <= 0 && s.spawn <= 0 &&
+         Math.max(Math.abs(s.x - player.x), Math.abs(s.y - player.y)) <= 1;
+}
+
+function updatePlayer(dt) {
+  player.acc = Math.min(player.acc + dt * PLAYER_SPEED, 2);
+  let moved = false;
+  while (player.acc >= 1 && dirOrder.length) {
+    let ok = false;
+    for (let k = dirOrder.length - 1; k >= 0; k--) {
+      const d = DIRS[dirOrder[k]];
+      if (tryMove(d[0], d[1])) { ok = true; break; }
+    }
+    if (!ok) break;
+    player.acc -= 1; moved = true;
+    if (state !== 'play') return;
+    for (const s of sparxes) if (hitPlayer(s)) { killPlayer(); return; }
+  }
+  if (!dirOrder.length) player.acc = Math.min(player.acc, 1);
+  if (drawing) {
+    if (moved) { player.idle = 0; fuse = null; }
+    else { player.idle += dt; if (player.idle > 0.35 && !fuse) fuse = { pos: 0, snd: 0 }; }
+  }
+}
+
+// ─── Claiming ────────────────────────────────────────────────────────────
+function qixSeeds(list = qixes) {
+  const seeds = [];
+  for (const q of list) {
+    const n = Math.max(1, Math.ceil(Math.hypot(q.b.x - q.a.x, q.b.y - q.a.y) * 2));
+    let found = false;
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, x = Math.floor(q.a.x + (q.b.x - q.a.x) * t), y = Math.floor(q.a.y + (q.b.y - q.a.y) * t);
+      if (cell(x, y) === FREE) { seeds.push(idx(x, y)); found = true; }
+    }
+    if (!found) {
+      const mx = Math.floor((q.a.x + q.b.x) / 2), my = Math.floor((q.a.y + q.b.y) / 2);
+      let best = -1, bd = 1e9;
+      for (let i = 0; i < GW * GH; i++) if (grid[i] === FREE) {
+        const d = Math.abs(i % GW - mx) + Math.abs(((i / GW) | 0) - my);
+        if (d < bd) { bd = d; best = i; }
+      }
+      if (best >= 0) seeds.push(best);
+    }
+  }
+  return seeds;
+}
+
+function nearestEdge(x, y) {
+  let best = null, bd = 1e9;
+  for (let i = 0; i < GW * GH; i++) if (grid[i] === EDGE) {
+    const ex = i % GW, ey = (i / GW) | 0, d = Math.abs(ex - x) + Math.abs(ey - y);
+    if (d < bd) { bd = d; best = [ex, ey]; }
+  }
+  return best;
+}
+
+function completeStix() {
+  for (let i = 1; i < path.length - 1; i++) grid[idx(path[i].x, path[i].y)] = EDGE;
+
+  // Everything reachable from a Qix stays free; the rest is yours.
+  // Each Qix keeps its own region free. If two Qix end up in separate regions, they are split.
+  const keep = new Uint8Array(GW * GH);
+  let kept = 0, split = false;
+  qixes.forEach((q, k) => {
+    const seeds = qixSeeds([q]);
+    if (k > 0 && seeds.some(s => keep[s])) return;      // already in a kept region
+    if (k > 0 && seeds.length) split = true;
+    const stack = [];
+    for (const s of seeds) if (!keep[s]) { keep[s] = 1; stack.push(s); }
+    while (stack.length) {
+      const i = stack.pop(); kept++; const x = i % GW;
+      if (x > 0 && !keep[i - 1] && grid[i - 1] === FREE) { keep[i - 1] = 1; stack.push(i - 1); }
+      if (x < GW - 1 && !keep[i + 1] && grid[i + 1] === FREE) { keep[i + 1] = 1; stack.push(i + 1); }
+      if (i >= GW && !keep[i - GW] && grid[i - GW] === FREE) { keep[i - GW] = 1; stack.push(i - GW); }
+      if (i < GW * (GH - 1) && !keep[i + GW] && grid[i + GW] === FREE) { keep[i + GW] = 1; stack.push(i + GW); }
+    }
+  });
+
+  const hue = HUES[hueIdx++ % HUES.length], fresh = [];
+  for (let i = 0; i < GW * GH; i++) if (grid[i] === FREE && !keep[i]) { grid[i] = FILL; paintCell(i, hue); fresh.push(i); }
+
+  // Lines no longer touching free space stay as walkable old lines.
+  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+    const i = y * GW + x; if (grid[i] !== EDGE) continue;
+    let near = false;
+    for (const [dx, dy] of D8) if (cell(x + dx, y + dy) === FREE) { near = true; break; }
+    if (!near) { grid[i] = LINE; paintFromNeighbor(i, hue); fresh.push(i); }
+  }
+
+  const before = claimedPct;
+  claimedPct = (1 - kept / initialFree) * 100;
+  const gain = Math.max(0, claimedPct - before);
+
+  const fi = flashCtx.createImageData(GW, GH);
+  for (const i of fresh) { const j = i * 4; fi.data[j] = fi.data[j + 1] = fi.data[j + 2] = fi.data[j + 3] = 255; }
+  flashCtx.putImageData(fi, 0, 0); flashT = 1;
+
+  for (let i = 0; i < path.length; i += 2) {
+    const p = path[i]; burst((p.x + 0.5) * S, (p.y + 0.5) * S, 2, [hue, hue + 30, 190], 0.6);
+  }
+  if (fresh.length) {
+    let sx = 0, sy = 0, n = 0; const st = Math.max(1, (fresh.length / 200) | 0);
+    for (let k = 0; k < fresh.length; k += st) { sx += fresh[k] % GW; sy += (fresh[k] / GW) | 0; n++; }
+    addFloater('+' + gain.toFixed(1) + '%', (sx / n + 0.5) * S, (sy / n + 0.5) * S, `hsl(${hue},100%,78%)`);
+  }
+
+  // Sparx whose line got sealed inside your territory are destroyed.
+  let killed = 0;
+  for (const s of sparxes) {
+    if (grid[idx(s.x, s.y)] !== EDGE) {
+      s.dead = true; killed++;
+      burst((s.x + 0.5) * S, (s.y + 0.5) * S, 50, [45, 55, 30, 0], 1.2);
+      addFloater('SPARX FÖRINTAD', (s.x + 0.5) * S, (s.y + 0.5) * S - S * 4, '#ffd34d');
+      respawnQueue.push(7);
+    }
+  }
+  sparxes = sparxes.filter(s => !s.dead);
+
+  path = []; drawing = false; fuse = null; player.idle = 0;
+  if (grid[idx(player.x, player.y)] !== EDGE && grid[idx(player.x, player.y)] !== LINE) { const e = nearestEdge(player.x, player.y); if (e) { player.x = e[0]; player.y = e[1]; } }
+  fillDirty = true; edgeDirty = true;
+  sfx.claim(gain); if (killed) sfx.sparxKill();
+  updateHud();
+  if (split) levelClear(true);
+  else if (claimedPct >= TARGET) levelClear();
+}
+
+function levelClear(split = false) {
+  state = 'clear'; stateT = 3.0;
+  let bonus = '';
+  if ((split || claimedPct >= 85) && lives < 5) { lives++; bonus = ' · +1 liv'; }
+  sfx.clear();
+  for (let i = 0; i < 5; i++) burst(PW * (0.2 + 0.15 * i), PH * 0.5, 40, [190, 268, 322, 45, 140], 1.5);
+  showOverlay({ title: split ? 'QIX DELADE!' : 'NIVÅ KLAR', sub: claimedPct.toFixed(1) + '% erövrat' + bonus, hint: 'Nästa nivå laddas…' });
+  updateHud();
+}
+
+// ─── Death ───────────────────────────────────────────────────────────────
+function killPlayer() {
+  if (state !== 'play' || invuln > 0) return;
+  state = 'dying'; stateT = 1.4; shake = 1;
+  burst((player.x + 0.5) * S, (player.y + 0.5) * S, 110, [0, 20, 40, 330, 50], 1.6);
+  sfx.die();
+}
+
+function afterDeath() {
+  lives--;
+  if (drawing) {
+    for (let i = 1; i < path.length; i++) { const j = idx(path[i].x, path[i].y); if (grid[j] === STIX) grid[j] = FREE; }
+    player.x = path[0].x; player.y = path[0].y;
+  }
+  path = []; drawing = false; fuse = null; player.acc = 0; player.idle = 0;
+  sparxes = []; respawnQueue = []; pairT = 2.5;
+  updateHud();
+  if (lives <= 0) {
+    state = 'over'; overLock = 0.9; sfx.over();
+    showOverlay({ title: 'GAME OVER', sub: `Nivå ${level} · ${claimedPct.toFixed(1)}% erövrat`, btn: 'SPELA IGEN', hint: 'eller tryck MELLANSLAG' });
+  } else { state = 'play'; invuln = 2.0; }
+}
+
+// ─── Qix: an erratic bundle of lines inside the free field ───────────────
+function validPt(x, y) { const c = cell(Math.floor(x), Math.floor(y)); return c === FREE || c === STIX; }
+function segValid(ax, ay, bx, by) {
+  const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) * 1.5));
+  for (let i = 0; i <= n; i++) { const t = i / n; if (!validPt(ax + (bx - ax) * t, ay + (by - ay) * t)) return false; }
+  return true;
+}
+function moveEnd(p, o, h) {
+  let nx = p.x + p.vx * h, ny = p.y + p.vy * h;
+  if (segValid(nx, ny, o.x, o.y)) { p.x = nx; p.y = ny; return; }
+  nx = p.x - p.vx * h; ny = p.y + p.vy * h;
+  if (segValid(nx, ny, o.x, o.y)) { p.vx = -p.vx; p.x = nx; p.y = ny; return; }
+  nx = p.x + p.vx * h; ny = p.y - p.vy * h;
+  if (segValid(nx, ny, o.x, o.y)) { p.vy = -p.vy; p.x = nx; p.y = ny; return; }
+  p.vx = -p.vx; p.vy = -p.vy;
+}
+function updateQix(q, dt) {
+  const spd = qixSpeed();
+  q.changeT -= dt;
+  if (q.changeT <= 0) {
+    q.changeT = 0.25 + Math.random() * 0.75;
+    for (const p of [q.a, q.b]) {
+      const ang = Math.random() * Math.PI * 2, m = spd * (0.45 + Math.random() * 0.55);
+      p.vx = Math.cos(ang) * m; p.vy = Math.sin(ang) * m;
+    }
+  }
+  const dx = q.b.x - q.a.x, dy = q.b.y - q.a.y, L = Math.hypot(dx, dy) || 0.001;
+  if (L > 26 || L < 4) {
+    const s = L > 26 ? 1 : -1, ux = dx / L * s, uy = dy / L * s, m = spd * 0.7;
+    q.a.vx = ux * m; q.a.vy = uy * m; q.b.vx = -ux * m; q.b.vy = -uy * m;
+  }
+  const steps = Math.max(1, Math.ceil(spd * dt / 0.5)), h = dt / steps;
+  for (let k = 0; k < steps; k++) { moveEnd(q.a, q.b, h); moveEnd(q.b, q.a, h); }
+  q.histT += dt;
+  if (q.histT >= 0.04) {
+    q.histT = 0;
+    q.hist.unshift({ ax: q.a.x, ay: q.a.y, bx: q.b.x, by: q.b.y, hue: q.hue });
+    if (q.hist.length > 14) q.hist.pop();
+  }
+  q.hue = (q.hue + dt * 90) % 360;
+}
+function qixHits(q) {
+  if (!drawing) return false;
+  const n = Math.max(1, Math.ceil(Math.hypot(q.b.x - q.a.x, q.b.y - q.a.y) * 2));
+  const px = player.x + 0.5, py = player.y + 0.5;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, x = q.a.x + (q.b.x - q.a.x) * t, y = q.a.y + (q.b.y - q.a.y) * t;
+    if (cell(Math.floor(x), Math.floor(y)) === STIX) return true;
+    if (Math.abs(x - px) < 1.2 && Math.abs(y - py) < 1.2) return true;
+  }
+  return false;
+}
+
+// ─── Sparx: crawl along the lines only ───────────────────────────────────
+function edgeNeighbors(x, y) { return D4.filter(([dx, dy]) => cell(x + dx, y + dy) === EDGE); }
+function spawnPoint() {
+  const tx = GW >> 1;
+  if (cell(tx, 0) === EDGE && Math.abs(player.x - tx) + player.y > 50) return [tx, 0];
+  const far = []; let best = null, bd = -1;
+  for (let i = 0; i < GW * GH; i++) if (grid[i] === EDGE) {
+    const x = i % GW, y = (i / GW) | 0, d = Math.abs(x - player.x) + Math.abs(y - player.y);
+    if (d > bd) { bd = d; best = [x, y]; }
+    if (d > 60) far.push([x, y]);
+  }
+  return far.length ? far[(Math.random() * far.length) | 0] : best;
+}
+function makeSparx(x, y, dir, cw) {
+  return { x, y, hx: dir[0], hy: dir[1], cw, acc: 0, spawn: 0.8, t: Math.random() * 10, recent: [idx(x, y)], px: x, py: y };
+}
+function spawnPair() {
+  const p = spawnPoint(); if (!p) return;
+  const nb = edgeNeighbors(p[0], p[1]); if (!nb.length) return;
+  const a = nb[0], b = nb[1] || [-a[0], -a[1]];
+  sparxes.push(makeSparx(p[0], p[1], a, true), makeSparx(p[0], p[1], b, false));
+  if (sparxCount() > 2) respawnQueue.push(4);
+  sfx.spawn();
+}
+function spawnOne() {
+  if (sparxes.length >= sparxCount()) return;
+  const p = spawnPoint(); if (!p) return;
+  const nb = edgeNeighbors(p[0], p[1]); if (!nb.length) return;
+  sparxes.push(makeSparx(p[0], p[1], nb[(Math.random() * nb.length) | 0], Math.random() < 0.5));
+  sfx.spawn();
+}
+function stepSparx(s) {
+  const h = [s.hx, s.hy], R = [-s.hy, s.hx], L = [s.hy, -s.hx], B = [-s.hx, -s.hy];
+  const order = s.cw ? [R, h, L] : [L, h, R];
+  let pick = null;
+  for (const d of order) { const nx = s.x + d[0], ny = s.y + d[1]; if (cell(nx, ny) === EDGE && !s.recent.includes(idx(nx, ny))) { pick = d; break; } }
+  if (!pick) for (const d of order) { const nx = s.x + d[0], ny = s.y + d[1]; if (cell(nx, ny) === EDGE && !(nx === s.px && ny === s.py)) { pick = d; break; } }
+  if (!pick && cell(s.x + B[0], s.y + B[1]) === EDGE) pick = B;
+  if (!pick) return false;
+  s.px = s.x; s.py = s.y; s.x += pick[0]; s.y += pick[1]; s.hx = pick[0]; s.hy = pick[1];
+  s.recent.push(idx(s.x, s.y)); if (s.recent.length > 6) s.recent.shift();
+  return true;
+}
+function updateSparxes(dt) {
+  const spd = sparxSpeed();
+  for (const s of sparxes) {
+    s.t += dt;
+    if (s.spawn > 0) { s.spawn -= dt; continue; }
+    s.acc += dt * spd;
+    while (s.acc >= 1) {
+      s.acc -= 1;
+      if (!stepSparx(s)) { s.dead = true; respawnQueue.push(3); break; }
+      if (hitPlayer(s)) { killPlayer(); return; }
+    }
+    if (Math.random() < dt * 14) {
+      const a = Math.random() * Math.PI * 2, v = S * (4 + Math.random() * 8);
+      particles.push({ x: (s.x + 0.5) * S, y: (s.y + 0.5) * S, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.35, max: 0.35, h: 45, l: 70, size: Math.max(1, S * 0.3) });
+    }
+  }
+  sparxes = sparxes.filter(s => !s.dead);
+}
+
+// ─── Effects ─────────────────────────────────────────────────────────────
+function burst(x, y, n, hues, spd = 1) {
+  for (let i = 0; i < n; i++) {
+    if (particles.length > 900) break;
+    const a = Math.random() * Math.PI * 2, v = (20 + Math.random() * 120) * spd * S / 5, life = 0.5 + Math.random() * 0.9;
+    particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life, max: life,
+                     h: hues[i % hues.length], l: 60 + Math.random() * 25, size: Math.max(1.5, S * (0.35 + Math.random() * 0.5)) });
+  }
+}
+function addFloater(text, x, y, col) { floaters.push({ text, x, y, col, t: 1.4, max: 1.4 }); }
+
+// ─── Update ──────────────────────────────────────────────────────────────
+function update(dt) {
+  time += dt;
+  if (state === 'paused') return;
+  for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; const k = Math.pow(0.15, dt); p.vx *= k; p.vy *= k; p.life -= dt; }
+  particles = particles.filter(p => p.life > 0);
+  for (const f of floaters) f.t -= dt;
+  floaters = floaters.filter(f => f.t > 0);
+  if (flashT > 0) flashT = Math.max(0, flashT - dt * 1.5);
+  if (shake > 0) shake = Math.max(0, shake - dt * 2.2);
+  if (banner) { banner.t -= dt; if (banner.t <= 0) banner = null; }
+  if (overLock > 0) overLock -= dt;
+
+  if (state === 'play') {
+    if (invuln > 0) invuln -= dt;
+    updatePlayer(dt); if (state !== 'play') return;
+    for (const q of qixes) { updateQix(q, dt); if (qixHits(q)) { killPlayer(); return; } }
+    if (pairT > 0) { pairT -= dt; if (pairT <= 0) spawnPair(); }
+    for (let i = respawnQueue.length - 1; i >= 0; i--) {
+      respawnQueue[i] -= dt;
+      if (respawnQueue[i] <= 0) { respawnQueue.splice(i, 1); spawnOne(); }
+    }
+    updateSparxes(dt); if (state !== 'play') return;
+    if (drawing && fuse) {
+      fuse.pos += dt * fuseSpeed(); fuse.snd -= dt;
+      if (fuse.snd <= 0) { fuse.snd = 0.07; sfx.fuse(); }
+      if (fuse.pos >= path.length - 1) { fuse.pos = path.length - 1; killPlayer(); }
+    }
+  } else if (state === 'dying') {
+    stateT -= dt; for (const q of qixes) updateQix(q, dt * 0.3);
+    if (stateT <= 0) afterDeath();
+  } else if (state === 'clear') {
+    stateT -= dt;
+    if (stateT <= 0) { level++; startLevel(); hideOverlay(); state = 'play'; }
+  } else {
+    for (const q of qixes) updateQix(q, dt);
+  }
+}
+
+// ─── Render ──────────────────────────────────────────────────────────────
+function pathPt(f) {
+  const i = Math.min(path.length - 1, Math.floor(f)), t = f - i, a = path[i], b = path[Math.min(path.length - 1, i + 1)];
+  return [(a.x + 0.5 + (b.x - a.x) * t) * S, (a.y + 0.5 + (b.y - a.y) * t) * S];
+}
+function strokeRange(from, to, style, w) {
+  if (to <= from) return;
+  ctx.strokeStyle = style; ctx.lineWidth = w; ctx.beginPath();
+  let p = pathPt(from); ctx.moveTo(p[0], p[1]);
+  for (let i = Math.floor(from) + 1; i <= Math.floor(to); i++) ctx.lineTo((path[i].x + 0.5) * S, (path[i].y + 0.5) * S);
+  p = pathPt(to); ctx.lineTo(p[0], p[1]); ctx.stroke();
+}
+function rays(x, y, n, len, style, w) {
+  ctx.strokeStyle = style; ctx.lineWidth = w; ctx.beginPath();
+  for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, l = len * (0.5 + Math.random()); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); }
+  ctx.stroke();
+}
+
+function drawStix() {
+  if (path.length < 2) return;
+  const end = path.length - 1, f = fuse ? fuse.pos : 0;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.globalCompositeOperation = 'lighter';
+  strokeRange(f, end, 'rgba(255,79,216,0.30)', Math.max(3, S * 1.5));
+  strokeRange(f, end, 'rgba(255,110,225,0.95)', Math.max(1.4, S * 0.45));
+  strokeRange(f, end, 'rgba(255,235,250,0.9)', Math.max(0.7, S * 0.16));
+  ctx.globalCompositeOperation = 'source-over';
+  if (fuse) {
+    strokeRange(0, f, 'rgba(90,40,60,0.9)', Math.max(1.2, S * 0.4));
+    const p = pathPt(f), r = S * 3.2;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.drawImage(glow('255,140,40'), p[0] - r, p[1] - r, r * 2, r * 2);
+    rays(p[0], p[1], 4, S * 1.6, 'rgba(255,230,160,0.95)', Math.max(1, S * 0.2));
+    ctx.globalCompositeOperation = 'source-over';
+  }
+}
+
+function drawQixes() {
+  ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  for (const q of qixes) {
+    const H = q.hist;
+    for (let i = H.length - 1; i >= 0; i--) {
+      const h = H[i], k = 1 - i / H.length;
+      ctx.strokeStyle = `hsla(${h.hue},100%,62%,${0.85 * k})`; ctx.lineWidth = Math.max(1, S * 0.32);
+      ctx.beginPath(); ctx.moveTo(h.ax * S, h.ay * S); ctx.lineTo(h.bx * S, h.by * S); ctx.stroke();
+    }
+    ctx.strokeStyle = `hsla(${q.hue},100%,70%,0.22)`; ctx.lineWidth = S * 1.8;
+    ctx.beginPath(); ctx.moveTo(q.a.x * S, q.a.y * S); ctx.lineTo(q.b.x * S, q.b.y * S); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = Math.max(1, S * 0.3); ctx.stroke();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+function drawSparxes() {
+  ctx.globalCompositeOperation = 'lighter';
+  for (const s of sparxes) {
+    const cx = (s.x + 0.5) * S, cy = (s.y + 0.5) * S;
+    const k = s.spawn > 0 ? 1 - s.spawn / 0.8 : 1;
+    const r = S * (3.2 + Math.sin(s.t * 20) * 0.4) * k;
+    ctx.drawImage(glow('255,190,60'), cx - r, cy - r, r * 2, r * 2);
+    rays(cx, cy, 5, S * 1.8 * k, 'rgba(255,240,200,0.9)', Math.max(1, S * 0.22));
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx, cy, S * 0.45 * k + 0.5, 0, Math.PI * 2); ctx.fill();
+    if (s.spawn > 0) {
+      ctx.strokeStyle = `rgba(255,200,80,${1 - k})`; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(cx, cy, S * (1 + k * 6), 0, Math.PI * 2); ctx.stroke();
+    }
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+function drawPlayer() {
+  if (invuln > 0 && Math.floor(time * 12) % 2 === 0) return;
+  const cx = (player.x + 0.5) * S, cy = (player.y + 0.5) * S;
+  const col = drawing ? '255,79,216' : '76,240,255';
+  ctx.globalCompositeOperation = 'lighter';
+  const r = S * 3; ctx.drawImage(glow(col), cx - r, cy - r, r * 2, r * 2);
+  ctx.globalCompositeOperation = 'source-over';
+  const z = Math.max(3, S * 1.15);
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(Math.PI / 4);
+  ctx.fillStyle = '#fff'; ctx.fillRect(-z / 2, -z / 2, z, z);
+  ctx.strokeStyle = `rgb(${col})`; ctx.lineWidth = Math.max(1, S * 0.3); ctx.strokeRect(-z / 2, -z / 2, z, z);
+  ctx.restore();
+  const p = (time * 1.5) % 1;
+  ctx.strokeStyle = `rgba(${col},${0.6 * (1 - p)})`; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(cx, cy, S * (1.2 + p * 2.5), 0, Math.PI * 2); ctx.stroke();
+}
+
+function drawParticles() {
+  ctx.globalCompositeOperation = 'lighter';
+  for (const p of particles) {
+    const a = p.life / p.max, z = p.size * (0.5 + a * 0.5);
+    ctx.fillStyle = `hsla(${p.h},100%,${p.l}%,${a})`; ctx.fillRect(p.x - z / 2, p.y - z / 2, z, z);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+function drawText() {
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const f of floaters) {
+    const k = f.t / f.max;
+    ctx.globalAlpha = Math.min(1, k * 2.5);
+    ctx.font = `700 ${Math.max(12, S * 2.8)}px 'Chakra Petch', system-ui, sans-serif`;
+    ctx.fillStyle = f.col;
+    const x = Math.max(70, Math.min(PW - 70, f.x)), y = Math.max(20, Math.min(PH - 20, f.y - (1 - k) * S * 8));
+    ctx.fillText(f.text, x, y);
+  }
+  if (banner && state !== 'title') {
+    const a = Math.max(0, Math.min(1, banner.t / 0.5, (banner.max - banner.t) / 0.3));
+    ctx.globalAlpha = a;
+    ctx.font = `700 ${Math.max(22, S * 7)}px 'Chakra Petch', system-ui, sans-serif`;
+    const g = ctx.createLinearGradient(PW * 0.3, 0, PW * 0.7, 0); g.addColorStop(0, '#4cf0ff'); g.addColorStop(1, '#ff4fd8');
+    ctx.fillStyle = g; ctx.fillText(banner.text, PW / 2, PH * 0.4);
+    ctx.font = `500 ${Math.max(13, S * 3)}px Barlow, system-ui, sans-serif`;
+    ctx.fillStyle = 'rgba(210,225,255,0.85)'; ctx.fillText(banner.sub, PW / 2, PH * 0.4 + Math.max(26, S * 6.5));
+  }
+  ctx.globalAlpha = 1; ctx.textBaseline = 'alphabetic';
+}
+
+function render() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (shake > 0) { const m = shake * shake * S * 2.2; ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m); }
+  ctx.drawImage(bgCv, 0, 0, PW, PH);
+  if (fillDirty) renderClaimLayer();
+  ctx.drawImage(claimCv, 0, 0, PW, PH);
+  if (flashT > 0) {
+    ctx.save(); ctx.globalAlpha = flashT * 0.7; ctx.globalCompositeOperation = 'lighter';
+    ctx.imageSmoothingEnabled = false; ctx.drawImage(flashCv, 0, 0, PW, PH); ctx.restore();
+  }
+  if (edgeDirty) renderEdges();
+  ctx.drawImage(edgeCv, 0, 0, PW, PH);
+  ctx.imageSmoothingEnabled = true;
+  drawStix(); drawQixes(); drawSparxes();
+  if (state === 'play' || state === 'clear' || state === 'paused') drawPlayer();
+  drawParticles(); drawText();
+}
+
+// ─── HUD / overlay ───────────────────────────────────────────────────────
+function updateHud() {
+  $('pct').textContent = claimedPct.toFixed(1) + '%';
+  $('barFill').style.width = Math.min(100, claimedPct) + '%';
+  $('barFill').classList.toggle('done', claimedPct >= TARGET);
+  $('lvl').textContent = level;
+  $('lives').textContent = '◆'.repeat(Math.max(0, lives));
+}
+function showOverlay({ title, sub = '', html = '', btn = null, hint = '' }) {
+  $('ovTitle').textContent = title; $('ovSub').textContent = sub; $('ovBody').innerHTML = html;
+  $('ovBtn').hidden = !btn; if (btn) $('ovBtn').textContent = btn;
+  $('ovHint').textContent = hint; $('ov').classList.add('show');
+}
+function hideOverlay() { $('ov').classList.remove('show'); $('ovBtn').blur(); }
+function showTitle() {
+  showOverlay({
+    title: 'QIX', sub: 'Erövra 75 % av fältet för att klara nivån', btn: 'STARTA', hint: 'eller tryck MELLANSLAG',
+    html: `<ul>
+      <li><kbd>← ↑ → ↓</kbd><span>Rör dig längs de lysande linjerna</span></li>
+      <li><kbd>MELLANSLAG</kbd><span>Håll inne och styr för att rita ut i det fria fältet</span></li>
+      <li><span class="dot c"></span><span>Stäng formen – sidan utan Qix blir din</span></li>
+      <li><span class="dot p"></span><span>Qix dödar dig om den nuddar linjen du ritar</span></li>
+      <li><span class="dot a"></span><span>Sparx kryper längs linjerna – stäng in dem så förintas de</span></li>
+      <li><span class="dot r"></span><span>Stå inte still när du ritar – stubinen brinner</span></li>
+      <li><span class="dot c"></span><span>Två Qix? Dela dem i var sitt område så klarar du nivån direkt</span></li>
+    </ul>`
+  });
+}
+function togglePause() {
+  if (state === 'play') { prevState = state; state = 'paused'; showOverlay({ title: 'PAUS', sub: 'Tryck P för att fortsätta', btn: 'FORTSÄTT' }); }
+  else if (state === 'paused') { state = prevState; hideOverlay(); }
+}
+function updateMuteBtn() { $('muteBtn').textContent = SND.muted ? 'LJUD AV' : 'LJUD PÅ'; }
+function toggleMute() {
+  SND.setMuted(!SND.muted); updateMuteBtn();
+  try { localStorage.setItem('qix-muted', SND.muted ? '1' : '0'); } catch (e) {}
+}
+
+// ─── Input ───────────────────────────────────────────────────────────────
+addEventListener('keydown', e => {
+  if (DIRS[e.code] || e.code === 'Space') e.preventDefault();
+  if (DIRS[e.code] && !keys[e.code]) { dirOrder = dirOrder.filter(k => k !== e.code); dirOrder.push(e.code); }
+  keys[e.code] = true;
+  if (e.repeat) return;
+  SND.init();
+  if (e.code === 'Space' || e.code === 'Enter') {
+    if (state === 'title') startGame();
+    else if (state === 'over' && overLock <= 0) startGame();
+  }
+  if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
+  if (e.code === 'KeyM') toggleMute();
+});
+addEventListener('keyup', e => { keys[e.code] = false; dirOrder = dirOrder.filter(k => k !== e.code); });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; dirOrder = []; });
+$('ovBtn').addEventListener('click', () => {
+  SND.init();
+  if (state === 'title' || state === 'over') startGame();
+  else if (state === 'paused') togglePause();
+});
+$('muteBtn').addEventListener('click', () => { SND.init(); toggleMute(); $('muteBtn').blur(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') togglePause(); });
+addEventListener('resize', resize);
+
+// ─── Boot ────────────────────────────────────────────────────────────────
+try { SND.muted = localStorage.getItem('qix-muted') === '1'; } catch (e) {}
+updateMuteBtn();
+resize();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(resize);
+startLevel(); banner = null; state = 'title'; showTitle();
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  update(dt); render();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+window.__qix = () => ({ state, level, lives, pct: claimedPct, drawing, player: { x: player.x, y: player.y },
+                        sparx: sparxes.map(s => [s.x, s.y]), qix: qixes.map(q => [q.a.x | 0, q.a.y | 0]) });
+})();
+</script>
+</body>
+</html>
