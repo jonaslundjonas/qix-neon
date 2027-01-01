@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="sv">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -24,6 +24,7 @@
   --f-body:'Barlow','Segoe UI',system-ui,sans-serif;
 }
 *{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
 html,body{height:100%}
 body{
   background:radial-gradient(120% 80% at 50% -10%,#121a40 0%,var(--void) 60%) var(--void);
@@ -137,12 +138,12 @@ body.touch .ov{position:fixed;z-index:8}                 /* info cards use the w
   <header id="hud">
     <div class="brand">QIX</div>
     <div class="prog">
-      <div class="ptop"><span id="pct">0.0%</span><span class="tgt">Mål 75%</span></div>
+      <div class="ptop"><span id="pct">0.0%</span><span class="tgt">Target 75%</span></div>
       <div class="bar"><div id="barFill"></div><div class="notch"></div></div>
     </div>
-    <div class="stat"><label>NIVÅ</label><b id="lvl">1</b></div>
-    <div class="stat"><label>LIV</label><span id="lives">◆◆◆</span></div>
-    <button id="muteBtn" type="button">LJUD PÅ</button>
+    <div class="stat"><label>LEVEL</label><b id="lvl">1</b></div>
+    <div class="stat"><label>LIVES</label><span id="lives">◆◆◆</span></div>
+    <button id="muteBtn" type="button">SOUND ON</button>
   </header>
   <div id="stage">
     <canvas id="cv" width="800" height="600"></canvas>
@@ -151,24 +152,24 @@ body.touch .ov{position:fixed;z-index:8}                 /* info cards use the w
         <h1 id="ovTitle">QIX</h1>
         <p class="sub" id="ovSub"></p>
         <div id="ovBody"></div>
-        <button class="btn" id="ovBtn" type="button">STARTA</button>
+        <button class="btn" id="ovBtn" type="button">START</button>
         <p class="hint" id="ovHint"></p>
       </div>
     </div>
   </div>
   <footer id="help">
-    <span><kbd>← ↑ → ↓</kbd> rör dig</span>
-    <span><kbd>MELLANSLAG</kbd> håll för att rita</span>
-    <span><kbd>P</kbd> paus</span>
-    <span><kbd>M</kbd> ljud</span>
-    <span id="padHelp" hidden><kbd>HANDKONTROLL</kbd> ansluten · håll A för att rita</span>
+    <span><kbd>← ↑ → ↓</kbd> move</span>
+    <span><kbd>SPACE</kbd> hold to draw</span>
+    <span><kbd>P</kbd> pause</span>
+    <span><kbd>M</kbd> sound</span>
+    <span id="padHelp" hidden><kbd>CONTROLLER</kbd> connected · hold A to draw</span>
   </footer>
 </div>
 <div id="tc" hidden>
-  <div id="dpad" aria-label="Styrkors"><span class="arrow u"></span><span class="arrow d"></span><span class="arrow l"></span><span class="arrow r"></span><div id="knob"></div></div>
+  <div id="dpad" aria-label="Direction pad"><span class="arrow u"></span><span class="arrow d"></span><span class="arrow l"></span><span class="arrow r"></span><div id="knob"></div></div>
   <div id="tcRight">
-    <button id="pauseBtn" type="button">PAUS</button>
-    <button id="drawBtn" type="button">RITA</button>
+    <button id="pauseBtn" type="button">PAUSE</button>
+    <button id="drawBtn" type="button">DRAW</button>
   </div>
 </div>
 
@@ -427,7 +428,7 @@ function startLevel() {
   if (qixCount() > 1) qixes.push(makeQix(GW * 0.5, GH * 0.64));
   sparxes = []; respawnQueue = []; pairT = level === 1 ? 3.5 : 2.5;
   particles = []; floaters = []; invuln = 0;
-  banner = { text: 'NIVÅ ' + level, sub: level === 1 ? 'Erövra 75 % av fältet' : 'Fienderna blir snabbare', t: 2.2, max: 2.2 };
+  banner = { text: 'LEVEL ' + level, sub: level === 1 ? 'Claim 75% of the field' : 'The enemies get faster', t: 2.2, max: 2.2 };
   updateHud();
 }
 
@@ -610,7 +611,7 @@ function completeStix() {
     if (grid[idx(s.x, s.y)] !== EDGE) {
       s.dead = true; killed++;
       burst((s.x + 0.5) * S, (s.y + 0.5) * S, 50, [45, 55, 30, 0], 1.2);
-      addFloater('SPARX FÖRINTAD', (s.x + 0.5) * S, (s.y + 0.5) * S - S * 4, '#ffd34d');
+      addFloater('SPARX DESTROYED', (s.x + 0.5) * S, (s.y + 0.5) * S - S * 4, '#ffd34d');
       respawnQueue.push(7);
     }
   }
@@ -628,10 +629,10 @@ function completeStix() {
 function levelClear(split = false) {
   state = 'clear'; stateT = 3.0;
   let bonus = '';
-  if ((split || claimedPct >= 85) && lives < 5) { lives++; bonus = ' · +1 liv'; }
+  if ((split || claimedPct >= 85) && lives < 5) { lives++; bonus = ' · +1 life'; }
   sfx.clear();
   for (let i = 0; i < 5; i++) burst(PW * (0.2 + 0.15 * i), PH * 0.5, 40, [190, 268, 322, 45, 140], 1.5);
-  showOverlay({ title: split ? 'QIX DELADE!' : 'NIVÅ KLAR', sub: claimedPct.toFixed(1) + '% erövrat' + bonus, hint: 'Nästa nivå laddas…' });
+  showOverlay({ title: split ? 'QIX SPLIT!' : 'LEVEL CLEAR', sub: claimedPct.toFixed(1) + '% claimed' + bonus, hint: 'Loading next level…' });
   updateHud();
 }
 
@@ -654,7 +655,7 @@ function afterDeath() {
   updateHud();
   if (lives <= 0) {
     state = 'over'; overLock = 0.9; sfx.over();
-    showOverlay({ title: 'GAME OVER', sub: `Nivå ${level} · ${claimedPct.toFixed(1)}% erövrat`, btn: 'SPELA IGEN', hint: startHint() });
+    showOverlay({ title: 'GAME OVER', sub: `Level ${level} · ${claimedPct.toFixed(1)}% claimed`, btn: 'PLAY AGAIN', hint: startHint() });
   } else { state = 'play'; invuln = 2.0; }
 }
 
@@ -976,39 +977,39 @@ function showOverlay({ title, sub = '', html = '', btn = null, hint = '' }) {
 }
 function hideOverlay() { $('ov').classList.remove('show'); $('ovBtn').blur(); }
 function startHint() {
-  if (touchMode) return 'eller tryck RITA';
-  return padConnected ? 'eller tryck MELLANSLAG / A' : 'eller tryck MELLANSLAG';
+  if (touchMode) return '';                      // the START button is the way in on touch screens
+  return padConnected ? 'or press SPACE / A' : 'or press SPACE';
 }
 function controlsHtml() {
   if (touchMode) return `
-      <li><span class="dot c"></span><span>Styrkorset till vänster: rör dig längs linjerna</span></li>
-      <li><span class="dot p"></span><span>Håll RITA till höger och styr för att rita ut i fältet</span></li>`;
+      <li><span class="dot c"></span><span>Direction pad on the left: move along the lines</span></li>
+      <li><span class="dot p"></span><span>Hold DRAW on the right and steer to draw into the field</span></li>`;
   return `
-      <li><kbd>← ↑ → ↓</kbd><span>Rör dig längs de lysande linjerna</span></li>
-      <li><kbd>MELLANSLAG</kbd><span>Håll inne och styr för att rita ut i det fria fältet</span></li>
-      <li><kbd>HANDKONTROLL</kbd><span>Spak eller pilkors rör dig, håll A för att rita, Start pausar</span></li>`;
+      <li><kbd>← ↑ → ↓</kbd><span>Move along the glowing lines</span></li>
+      <li><kbd>SPACE</kbd><span>Hold and steer to draw into the open field</span></li>
+      <li><kbd>CONTROLLER</kbd><span>Stick or d-pad moves, hold A to draw, Start pauses</span></li>`;
 }
 function showTitle() {
   showOverlay({
-    title: 'QIX', sub: 'Erövra 75 % av fältet för att klara nivån', btn: 'STARTA', hint: startHint(),
+    title: 'QIX', sub: 'Claim 75% of the field to clear the level', btn: 'START', hint: startHint(),
     html: `<ul>${controlsHtml()}
-      <li><span class="dot c"></span><span>Stäng formen – sidan utan Qix blir din</span></li>
-      <li><span class="dot p"></span><span>Qix dödar dig om den nuddar linjen du ritar</span></li>
-      <li><span class="dot a"></span><span>Sparx kryper längs linjerna – stäng in dem så förintas de</span></li>
-      <li><span class="dot r"></span><span>Stå inte still när du ritar – stubinen brinner</span></li>
-      <li><span class="dot c"></span><span>Två Qix? Dela dem i var sitt område så klarar du nivån direkt</span></li>
+      <li><span class="dot c"></span><span>Close the shape – the side without the Qix is yours</span></li>
+      <li><span class="dot p"></span><span>The Qix kills you if it touches the line you are drawing</span></li>
+      <li><span class="dot a"></span><span>Sparx crawl along the lines – trap them to destroy them</span></li>
+      <li><span class="dot r"></span><span>Don't stop while drawing – the fuse will burn toward you</span></li>
+      <li><span class="dot c"></span><span>Two Qix? Split them into separate areas to clear the level at once</span></li>
     </ul>`
   });
 }
 function togglePause() {
   if (state === 'play') {
     prevState = state; state = 'paused';
-    const how = touchMode ? 'Tryck FORTSÄTT' : padConnected ? 'Tryck P eller Start för att fortsätta' : 'Tryck P för att fortsätta';
-    showOverlay({ title: 'PAUS', sub: how, btn: 'FORTSÄTT' });
+    const how = touchMode ? 'Tap RESUME' : padConnected ? 'Press P or Start to resume' : 'Press P to resume';
+    showOverlay({ title: 'PAUSED', sub: how, btn: 'RESUME' });
   }
   else if (state === 'paused') { state = prevState; hideOverlay(); }
 }
-function updateMuteBtn() { $('muteBtn').textContent = SND.muted ? 'LJUD AV' : 'LJUD PÅ'; }
+function updateMuteBtn() { $('muteBtn').textContent = SND.muted ? 'SOUND OFF' : 'SOUND ON'; }
 function toggleMute() {
   SND.setMuted(!SND.muted); updateMuteBtn();
   try { localStorage.setItem('qix-muted', SND.muted ? '1' : '0'); } catch (e) {}
@@ -1058,7 +1059,7 @@ function pollPad() {
 addEventListener('gamepadconnected', () => {
   padConnected = true; $('padHelp').hidden = false;
   if (state === 'title') showTitle();
-  else if (state === 'play') banner = { text: 'HANDKONTROLL', sub: 'ansluten – håll A för att rita', t: 1.8, max: 1.8 };
+  else if (state === 'play') banner = { text: 'CONTROLLER', sub: 'connected – hold A to draw', t: 1.8, max: 1.8 };
 });
 addEventListener('gamepaddisconnected', () => {
   const any = navigator.getGamepads && [...navigator.getGamepads()].some(p => p && p.connected);
