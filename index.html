@@ -95,6 +95,8 @@ kbd{font-family:var(--f-display);font-size:11px;padding:3px 7px;border-radius:6p
   border:none;cursor:pointer;color:#04121c;background:linear-gradient(90deg,var(--cyan),var(--magenta));box-shadow:0 0 24px rgba(255,79,216,.35)}
 .btn:hover{filter:brightness(1.1)}
 .btn.ghost{background:transparent;border:1px solid var(--rim);color:var(--ink);box-shadow:none;margin-bottom:12px}
+.btn.exit{display:inline-block;margin-top:10px;padding:9px 20px;font-size:12px;text-decoration:none;background:transparent;border:1px solid var(--rim);color:var(--dim);box-shadow:none}
+.btn.exit:hover{color:var(--ink);border-color:var(--cyan)}
 .hint{margin-top:10px;font-size:13px;color:var(--dim);letter-spacing:.06em}
 #help{display:flex;justify-content:center;gap:8px 18px;flex-wrap:wrap;font-size:13px;color:var(--dim)}
 #help span{display:flex;gap:6px;align-items:center}
@@ -172,6 +174,7 @@ body.touch .ov{position:fixed;z-index:8}                 /* info cards use the w
         <p class="sub" id="ovSub"></p>
         <div id="ovBody"></div>
         <button class="btn" id="ovBtn" type="button">START</button>
+        <div><a class="btn exit" id="exitBtn" href="https://jonaslundjonas.github.io/game-selector/" target="_top" hidden>EXIT GAME</a></div>
         <p class="hint" id="ovHint"></p>
       </div>
     </div>
@@ -1332,7 +1335,8 @@ function updateHud() {
   $('mode').textContent = D().label;
   $('lives').textContent = '◆'.repeat(Math.max(0, lives));
 }
-function showOverlay({ title, sub = '', html = '', btn = null, hint = '' }) {
+function showOverlay({ title, sub = '', html = '', btn = null, hint = '', exit = false }) {
+  $('exitBtn').hidden = !exit;
   $('ovTitle').textContent = title; $('ovSub').textContent = sub; $('ovBody').innerHTML = html;
   $('ovBtn').hidden = !btn; if (btn) $('ovBtn').textContent = btn;
   $('ovHint').textContent = hint; $('ov').classList.add('show');
@@ -1340,7 +1344,7 @@ function showOverlay({ title, sub = '', html = '', btn = null, hint = '' }) {
 function hideOverlay() { $('ov').classList.remove('show'); $('ovBtn').blur(); }
 function startHint() {
   if (touchMode) return '';                      // the START button is the way in on touch screens
-  return padConnected ? '←/→ difficulty · SPACE or A to start' : '←/→ difficulty · SPACE to start';
+  return padConnected ? '←/→ difficulty · SPACE or A to start · B or ESC to exit' : '←/→ difficulty · SPACE to start · ESC to exit';
 }
 function controlsHtml() {
   if (touchMode) return `
@@ -1359,7 +1363,7 @@ function diffHtml() {
 function showTitle() {
   lives = D().lives; updateHud();
   showOverlay({
-    title: 'QIX', sub: 'Neon · claim the field, avoid the enemies', btn: 'START', hint: startHint(),
+    title: 'QIX', sub: 'Neon · claim the field, avoid the enemies', btn: 'START', hint: startHint(), exit: true,
     html: `${diffHtml()}<ul>${controlsHtml()}
       <li><span class="dot c"></span><span>Close a shape – the side without the Qix is yours</span></li>
       <li><span class="dot p"></span><span>Anything that touches the line you are drawing kills you</span></li>
@@ -1409,9 +1413,15 @@ addEventListener('keydown', e => {
     const n = '1234'.indexOf(e.key); if (n >= 0) setDiff(DIFF_KEYS[n]);
   }
   if (e.code === 'Space' || e.code === 'Enter') tryStart();
+  if (e.code === 'Escape' && state === 'title') { exitGame(); return; }
   if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
   if (e.code === 'KeyM') toggleMute();
 });
+
+const EXIT_URL = 'https://jonaslundjonas.github.io/game-selector/';
+function exitGame() {
+  try { window.top.location.href = EXIT_URL; } catch (e) { location.href = EXIT_URL; }
+}
 addEventListener('keyup', e => releaseKey(e.code));
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; dirOrder = []; });
 
@@ -1447,6 +1457,7 @@ function pollPad() {
   if (now.some((v, i) => v && !padPrev[i])) SND.init();
   if ((rose(0) || rose(9)) && !tryStart() && rose(9)) togglePause();     // A or Start begins a game; Start pauses
   if (rose(8)) toggleMute();                                              // Back / Select: sound
+  if (rose(1) && state === 'title') exitGame();                           // B on the start screen: exit
   padPrev = now;
 }
 addEventListener('gamepadconnected', () => {
