@@ -89,6 +89,46 @@ kbd{font-family:var(--f-display);font-size:11px;padding:3px 7px;border-radius:6p
 #help{display:flex;justify-content:center;gap:8px 18px;flex-wrap:wrap;font-size:13px;color:var(--dim)}
 #help span{display:flex;gap:6px;align-items:center}
 @media (max-width:560px){ .card li{grid-template-columns:1fr} #help{display:none} }
+
+/* Touch controls (phone / tablet) */
+#tc{position:fixed;inset:0;pointer-events:none;z-index:5}
+#dpad,#tcRight{position:fixed;pointer-events:auto;touch-action:none;-webkit-touch-callout:none}
+#dpad{left:calc(14px + env(safe-area-inset-left,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));
+  width:var(--c,140px);height:var(--c,140px);border-radius:50%;
+  background:radial-gradient(circle at 50% 50%,rgba(76,240,255,.10),rgba(14,18,38,.78) 70%);
+  border:1px solid var(--rim);box-shadow:0 10px 30px rgba(0,0,0,.5),inset 0 0 24px rgba(76,240,255,.08)}
+#dpad .arrow{position:absolute;width:0;height:0;border:9px solid transparent;opacity:.55}
+#dpad .u{left:50%;top:9%;transform:translateX(-50%);border-bottom:12px solid var(--cyan);border-top:0}
+#dpad .d{left:50%;bottom:9%;transform:translateX(-50%);border-top:12px solid var(--cyan);border-bottom:0}
+#dpad .l{top:50%;left:9%;transform:translateY(-50%);border-right:12px solid var(--cyan);border-left:0}
+#dpad .r{top:50%;right:9%;transform:translateY(-50%);border-left:12px solid var(--cyan);border-right:0}
+#dpad .arrow.on{opacity:1;filter:drop-shadow(0 0 6px var(--cyan))}
+#knob{position:absolute;left:50%;top:50%;width:36%;height:36%;margin:-18% 0 0 -18%;border-radius:50%;
+  background:radial-gradient(circle at 40% 35%,#fff,var(--cyan) 45%,#0b3a52);box-shadow:0 0 18px rgba(76,240,255,.5)}
+#tcRight{right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));
+  display:flex;flex-direction:column;align-items:center;gap:12px}
+#drawBtn{width:calc(var(--c,140px) * .78);height:calc(var(--c,140px) * .78);border-radius:50%;border:none;
+  font-family:var(--f-display);font-weight:700;letter-spacing:.14em;font-size:15px;color:#2a0522;touch-action:none;
+  background:radial-gradient(circle at 40% 35%,#ffd6f5,var(--magenta) 55%,#6a0a57);box-shadow:0 0 26px rgba(255,79,216,.45)}
+#drawBtn.on{transform:scale(.94);filter:brightness(1.25);box-shadow:0 0 40px rgba(255,79,216,.8)}
+#pauseBtn{font-family:var(--f-display);font-size:12px;letter-spacing:.12em;background:rgba(255,255,255,.06);
+  border:1px solid var(--rim);color:var(--ink);border-radius:10px;padding:8px 14px;touch-action:manipulation}
+body.touch{touch-action:none;-webkit-touch-callout:none}
+body.touch #help{display:none}
+body.touch .brand,body.touch .tgt{display:none}
+body.touch #hud{gap:10px;padding:6px 10px;border-radius:12px}
+body.touch #pct,body.touch .stat b{font-size:16px}
+body.touch #muteBtn{padding:6px 8px;font-size:11px}
+body.touch .card{padding:14px 16px}
+body.touch .card h1{font-size:clamp(24px,5vw,40px)}
+body.touch .sub{font-size:15px;margin:4px 0 10px}
+body.touch .card ul{font-size:13px;gap:5px;margin-bottom:12px}
+body.touch .card li{grid-template-columns:22px 1fr}
+body.touch .btn{padding:10px 22px}
+body.touch.land #hud{position:fixed;z-index:6;left:calc(14px + env(safe-area-inset-left,0px));top:calc(10px + env(safe-area-inset-top,0px));
+  width:var(--c,140px);gap:8px 10px;justify-content:space-between}
+body.touch.land .prog{flex:1 0 100%;min-width:0}
+body.touch .ov{position:fixed;z-index:8}                 /* info cards use the whole screen on phones */
 @media (prefers-reduced-motion:reduce){ #barFill,.ov{transition:none} }
 </style>
 </head>
@@ -121,7 +161,15 @@ kbd{font-family:var(--f-display);font-size:11px;padding:3px 7px;border-radius:6p
     <span><kbd>MELLANSLAG</kbd> håll för att rita</span>
     <span><kbd>P</kbd> paus</span>
     <span><kbd>M</kbd> ljud</span>
+    <span id="padHelp" hidden><kbd>HANDKONTROLL</kbd> ansluten · håll A för att rita</span>
   </footer>
+</div>
+<div id="tc" hidden>
+  <div id="dpad" aria-label="Styrkors"><span class="arrow u"></span><span class="arrow d"></span><span class="arrow l"></span><span class="arrow r"></span><div id="knob"></div></div>
+  <div id="tcRight">
+    <button id="pauseBtn" type="button">PAUS</button>
+    <button id="drawBtn" type="button">RITA</button>
+  </div>
 </div>
 
 <script>
@@ -228,14 +276,34 @@ const sfx = {
 };
 
 // ─── Layout / static layers ──────────────────────────────────────────────
+function fitScale() {
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const land = touchMode && vw > vh;
+  document.body.classList.toggle('land', land);        // phone/tablet sideways: HUD moves to the left column
+  const hudH = land ? 0 : $('hud').offsetHeight, helpH = touchMode ? 0 : $('help').offsetHeight;
+  let aw = Math.min(document.body.clientWidth - 32, 1280);
+  let ah = vh - hudH - helpH - (touchMode ? 26 : 48);
+  if (touchMode) {
+    const C = Math.round(Math.min(170, Math.max(104, Math.min(vw, vh) * 0.3)));
+    document.documentElement.style.setProperty('--c', C + 'px');
+    if (vw > vh) aw = Math.min(aw, vw - 2 * (C + 28));   // landscape: controls beside the field
+    else ah -= C + 36;                                   // portrait: controls below the field
+  }
+  // Whole cells on desktop; quarter steps on touch devices so small screens use their space.
+  const raw = Math.min(aw / GW, ah / GH);
+  return touchMode ? Math.max(1.25, Math.floor(raw * 4) / 4) : Math.max(2, Math.floor(raw));
+}
+
 function resize() {
-  const hudH = $('hud').offsetHeight, helpH = $('help').offsetHeight;
-  const aw = Math.min(document.body.clientWidth - 32, 1280);
-  const ah = window.innerHeight - hudH - helpH - 48;
-  S = Math.max(2, Math.floor(Math.min(aw / GW, ah / GH)));
+  S = fitScale(); $('app').style.width = GW * S + 'px';
+  S = fitScale();                                        // again: the HUD may wrap at the new width
   DPR = Math.min(2, window.devicePixelRatio || 1);
   PW = GW * S; PH = GH * S;
   cv.style.width = PW + 'px'; cv.style.height = PH + 'px';
+  if (touchMode) {                                       // portrait: lift the field above the controls
+    const C = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--c')) || 140;
+    document.body.style.paddingBottom = window.innerWidth > window.innerHeight ? '' : (C + 36) + 'px';
+  }
   const w = Math.round(PW * DPR), h = Math.round(PH * DPR);
   for (const c of [cv, claimCv, edgeCv, bgCv]) { c.width = w; c.height = h; }
   $('app').style.width = PW + 'px';
@@ -372,8 +440,23 @@ function startGame() {
 // ─── Player ──────────────────────────────────────────────────────────────
 const keys = {}; let dirOrder = [];
 const DIRS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
-               KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1] };
-const drawHeld = () => !!(keys.Space || keys.ShiftLeft || keys.ShiftRight);
+               KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1],
+               PadLeft: [-1, 0], PadRight: [1, 0], PadUp: [0, -1], PadDown: [0, 1],
+               TouchLeft: [-1, 0], TouchRight: [1, 0], TouchUp: [0, -1], TouchDown: [0, 1] };
+const drawHeld = () => !!(keys.Space || keys.ShiftLeft || keys.ShiftRight || keys.PadDraw || keys.TouchDraw);
+
+// Keyboard, game controller and touch all feed the same key state.
+function pressKey(code) {
+  if (DIRS[code] && !keys[code]) { dirOrder = dirOrder.filter(k => k !== code); dirOrder.push(code); }
+  keys[code] = true;
+}
+function releaseKey(code) { keys[code] = false; dirOrder = dirOrder.filter(k => k !== code); }
+function setKey(code, down) { if (down && !keys[code]) pressKey(code); else if (!down && keys[code]) releaseKey(code); }
+
+// Touch devices get on-screen controls.
+let touchMode = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0 && !window.matchMedia('(pointer: fine)').matches;
+// Game controller state.
+let padConnected = false, padPrev = [];
 
 // A new stix cell may not touch the stix already drawn (except the cell we stand on).
 function stixOk(nx, ny) {
@@ -571,7 +654,7 @@ function afterDeath() {
   updateHud();
   if (lives <= 0) {
     state = 'over'; overLock = 0.9; sfx.over();
-    showOverlay({ title: 'GAME OVER', sub: `Nivå ${level} · ${claimedPct.toFixed(1)}% erövrat`, btn: 'SPELA IGEN', hint: 'eller tryck MELLANSLAG' });
+    showOverlay({ title: 'GAME OVER', sub: `Nivå ${level} · ${claimedPct.toFixed(1)}% erövrat`, btn: 'SPELA IGEN', hint: startHint() });
   } else { state = 'play'; invuln = 2.0; }
 }
 
@@ -892,12 +975,23 @@ function showOverlay({ title, sub = '', html = '', btn = null, hint = '' }) {
   $('ovHint').textContent = hint; $('ov').classList.add('show');
 }
 function hideOverlay() { $('ov').classList.remove('show'); $('ovBtn').blur(); }
-function showTitle() {
-  showOverlay({
-    title: 'QIX', sub: 'Erövra 75 % av fältet för att klara nivån', btn: 'STARTA', hint: 'eller tryck MELLANSLAG',
-    html: `<ul>
+function startHint() {
+  if (touchMode) return 'eller tryck RITA';
+  return padConnected ? 'eller tryck MELLANSLAG / A' : 'eller tryck MELLANSLAG';
+}
+function controlsHtml() {
+  if (touchMode) return `
+      <li><span class="dot c"></span><span>Styrkorset till vänster: rör dig längs linjerna</span></li>
+      <li><span class="dot p"></span><span>Håll RITA till höger och styr för att rita ut i fältet</span></li>`;
+  return `
       <li><kbd>← ↑ → ↓</kbd><span>Rör dig längs de lysande linjerna</span></li>
       <li><kbd>MELLANSLAG</kbd><span>Håll inne och styr för att rita ut i det fria fältet</span></li>
+      <li><kbd>HANDKONTROLL</kbd><span>Spak eller pilkors rör dig, håll A för att rita, Start pausar</span></li>`;
+}
+function showTitle() {
+  showOverlay({
+    title: 'QIX', sub: 'Erövra 75 % av fältet för att klara nivån', btn: 'STARTA', hint: startHint(),
+    html: `<ul>${controlsHtml()}
       <li><span class="dot c"></span><span>Stäng formen – sidan utan Qix blir din</span></li>
       <li><span class="dot p"></span><span>Qix dödar dig om den nuddar linjen du ritar</span></li>
       <li><span class="dot a"></span><span>Sparx kryper längs linjerna – stäng in dem så förintas de</span></li>
@@ -907,7 +1001,11 @@ function showTitle() {
   });
 }
 function togglePause() {
-  if (state === 'play') { prevState = state; state = 'paused'; showOverlay({ title: 'PAUS', sub: 'Tryck P för att fortsätta', btn: 'FORTSÄTT' }); }
+  if (state === 'play') {
+    prevState = state; state = 'paused';
+    const how = touchMode ? 'Tryck FORTSÄTT' : padConnected ? 'Tryck P eller Start för att fortsätta' : 'Tryck P för att fortsätta';
+    showOverlay({ title: 'PAUS', sub: how, btn: 'FORTSÄTT' });
+  }
   else if (state === 'paused') { state = prevState; hideOverlay(); }
 }
 function updateMuteBtn() { $('muteBtn').textContent = SND.muted ? 'LJUD AV' : 'LJUD PÅ'; }
@@ -919,19 +1017,101 @@ function toggleMute() {
 // ─── Input ───────────────────────────────────────────────────────────────
 addEventListener('keydown', e => {
   if (DIRS[e.code] || e.code === 'Space') e.preventDefault();
-  if (DIRS[e.code] && !keys[e.code]) { dirOrder = dirOrder.filter(k => k !== e.code); dirOrder.push(e.code); }
-  keys[e.code] = true;
+  pressKey(e.code);
   if (e.repeat) return;
   SND.init();
-  if (e.code === 'Space' || e.code === 'Enter') {
-    if (state === 'title') startGame();
-    else if (state === 'over' && overLock <= 0) startGame();
-  }
+  if (e.code === 'Space' || e.code === 'Enter') tryStart();
   if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
   if (e.code === 'KeyM') toggleMute();
 });
-addEventListener('keyup', e => { keys[e.code] = false; dirOrder = dirOrder.filter(k => k !== e.code); });
+addEventListener('keyup', e => releaseKey(e.code));
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; dirOrder = []; });
+
+function tryStart() {
+  if (state === 'title' || (state === 'over' && overLock <= 0)) { startGame(); return true; }
+  return false;
+}
+
+// ─── Game controller (standard mapping: Xbox, PlayStation, Switch Pro…) ──
+function pollPad() {
+  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  let gp = null;
+  for (const p of pads) if (p && p.connected) { gp = p; break; }
+  if (!gp) { for (const c of ['PadLeft', 'PadRight', 'PadUp', 'PadDown', 'PadDraw']) setKey(c, false); padPrev = []; return; }
+  const btn = i => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.4));
+  const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0, DZ = 0.45;
+  let L = btn(14), R = btn(15), U = btn(12), D = btn(13);
+  if (!(L || R || U || D)) {                             // stick: pick the stronger axis, four directions only
+    if (Math.max(Math.abs(ax), Math.abs(ay)) > DZ) {
+      if (Math.abs(ax) >= Math.abs(ay)) { L = ax < 0; R = ax > 0; } else { U = ay < 0; D = ay > 0; }
+    }
+  }
+  setKey('PadLeft', L); setKey('PadRight', R); setKey('PadUp', U); setKey('PadDown', D);
+  setKey('PadDraw', btn(0) || btn(1) || btn(2) || btn(5) || btn(7));   // A / B / X / RB / RT
+  const now = gp.buttons.map((b, i) => btn(i));
+  const rose = i => now[i] && !padPrev[i];
+  if (now.some((v, i) => v && !padPrev[i])) SND.init();
+  if ((rose(0) || rose(9)) && !tryStart() && rose(9)) togglePause();     // A or Start begins a game; Start pauses
+  if (rose(8)) toggleMute();                                              // Back / Select: sound
+  padPrev = now;
+}
+addEventListener('gamepadconnected', () => {
+  padConnected = true; $('padHelp').hidden = false;
+  if (state === 'title') showTitle();
+  else if (state === 'play') banner = { text: 'HANDKONTROLL', sub: 'ansluten – håll A för att rita', t: 1.8, max: 1.8 };
+});
+addEventListener('gamepaddisconnected', () => {
+  const any = navigator.getGamepads && [...navigator.getGamepads()].some(p => p && p.connected);
+  padConnected = !!any; $('padHelp').hidden = !padConnected;
+  if (!padConnected && state === 'play') togglePause();
+});
+
+// ─── Touch controls ──────────────────────────────────────────────────────
+function setTouchDir(code) {
+  for (const c of ['TouchLeft', 'TouchRight', 'TouchUp', 'TouchDown']) setKey(c, c === code);
+  for (const [c, cls] of [['TouchUp', 'u'], ['TouchDown', 'd'], ['TouchLeft', 'l'], ['TouchRight', 'r']])
+    document.querySelector('#dpad .' + cls).classList.toggle('on', c === code);
+}
+function enableTouch() {
+  touchMode = true;
+  document.body.classList.add('touch'); $('tc').hidden = false;
+  resize();
+  if (state === 'title') showTitle();
+}
+(() => {
+  const pad = $('dpad'), knob = $('knob'), draw = $('drawBtn');
+  let padId = null, drawId = null;
+  function movePad(e) {
+    const r = pad.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    let dx = e.clientX - cx, dy = e.clientY - cy;
+    const max = r.width * 0.32, d = Math.hypot(dx, dy);
+    if (d > max) { dx *= max / d; dy *= max / d; }
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    if (d < r.width * 0.12) { setTouchDir(null); return; }
+    setTouchDir(Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'TouchLeft' : 'TouchRight') : (dy < 0 ? 'TouchUp' : 'TouchDown'));
+  }
+  function endPad() { padId = null; knob.style.transform = ''; setTouchDir(null); }
+  pad.addEventListener('pointerdown', e => { e.preventDefault(); SND.init(); padId = e.pointerId; try { pad.setPointerCapture(e.pointerId); } catch (_) {} movePad(e); });
+  pad.addEventListener('pointermove', e => { if (e.pointerId === padId) movePad(e); });
+  pad.addEventListener('pointerup', e => { if (e.pointerId === padId) endPad(); });
+  pad.addEventListener('pointercancel', e => { if (e.pointerId === padId) endPad(); });
+
+  function endDraw() { drawId = null; setKey('TouchDraw', false); draw.classList.remove('on'); }
+  draw.addEventListener('pointerdown', e => {
+    e.preventDefault(); SND.init(); drawId = e.pointerId; try { draw.setPointerCapture(e.pointerId); } catch (_) {}
+    if (tryStart()) return;
+    setKey('TouchDraw', true); draw.classList.add('on');
+  });
+  draw.addEventListener('pointerup', e => { if (e.pointerId === drawId) endDraw(); });
+  draw.addEventListener('pointercancel', e => { if (e.pointerId === drawId) endDraw(); });
+  draw.addEventListener('contextmenu', e => e.preventDefault());
+  $('pauseBtn').addEventListener('click', () => { SND.init(); togglePause(); $('pauseBtn').blur(); });
+  // The first touch anywhere switches to touch controls, even on a laptop with a touch screen.
+  addEventListener('touchstart', () => { if (!touchMode || $('tc').hidden) enableTouch(); }, { passive: true, once: true });
+  document.addEventListener('touchmove', e => {       // no page scroll or zoom while playing; the info card may still scroll
+    if (touchMode && !(e.target.closest && e.target.closest('.card'))) e.preventDefault();
+  }, { passive: false });
+})();
 $('ovBtn').addEventListener('click', () => {
   SND.init();
   if (state === 'title' || state === 'over') startGame();
@@ -944,14 +1124,16 @@ addEventListener('resize', resize);
 // ─── Boot ────────────────────────────────────────────────────────────────
 try { SND.muted = localStorage.getItem('qix-muted') === '1'; } catch (e) {}
 updateMuteBtn();
+if (touchMode) { document.body.classList.add('touch'); $('tc').hidden = false; }
 resize();
+addEventListener('orientationchange', () => setTimeout(resize, 250));
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(resize);
 startLevel(); banner = null; state = 'title'; showTitle();
 
 let last = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  update(dt); render();
+  pollPad(); update(dt); render();
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
